@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Report Details – EasyChart{% endblock %}
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+            <h2 style="margin: 0 0 0.25rem 0;">{{ report['original_filename'] }}</h2>
+            <div style="color: #475569; font-size: 0.9rem;">
+                Date: {{ report['report_date'] or report['created_at'][:10] }} &bull; Method: {{
+                report['extraction_method'] }}
+            </div>
+        </div>
+        <a class="btn btn-secondary" href="{{ url_for('index') }}">&larr; Back to Dashboard</a>
+    </div>
+
+    <div style="background: #f1f5f9; padding: 0.9rem 1rem; border-radius: 6px; margin-top: 1rem;">
+        <strong>Summary:</strong> {{ summary['overview'] }}<br />
+        <small style="color: #475569;">{{ summary['disclaimer'] }}</small>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Extracted Laboratory Values &amp; Plain-Language Notes</h3>
+
+    {% if tests %}
+    <table>
+        <thead>
+            <tr>
+                <th>Test Name</th>
+                <th>Measured Value</th>
+                <th>Unit</th>
+                <th>Printed Reference Range</th>
+                <th>Status</th>
+                <th>Plain-Language Explanation</th>
+                <th>Verify / Edit</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in tests %}
+            <tr
+                style="{% if t['range_status'] in ['low', 'high'] %}background: #fff5f5;{% elif t['needs_review'] %}background: #fffbeb;{% endif %}">
+                <td>
+                    <strong>{{ t['explanation']['display_name'] }}</strong><br />
+                    <small style="color: #64748b;">Detected: "{{ t['test_name'] }}" ({{ (t['confidence'] * 100)|int }}%
+                        conf.)</small>
+                </td>
+                <td><strong>{{ t['measured_value'] if t['measured_value'] is not none else '—' }}</strong></td>
+                <td>{{ t['unit'] or '—' }}</td>
+                <td>{{ t['ref_raw'] or 'Not detected' }}</td>
+                <td>
+                    {% if t['range_status'] == 'normal' %}
+                    <span class="badge badge-normal">In Range</span>
+                    {% elif t['range_status'] == 'low' %}
+                    <span class="badge badge-low">Below Range</span>
+                    {% elif t['range_status'] == 'high' %}
+                    <span class="badge badge-high">Above Range</span>
+                    {% else %}
+                    <span class="badge badge-unknown">Unverified</span>
+                    {% endif %}
+                    {% if t['needs_review'] %}
+                    <div style="margin-top: 0.3rem;"><span class="badge badge-review">Needs Review</span></div>
+                    {% endif %}
+                </td>
+                <td style="max-width: 280px; font-size: 0.88rem;">
+                    <div><strong>What it measures:</strong> {{ t['explanation']['what_it_measures'] }}</div>
+                    <div style="margin-top: 0.3rem;"><strong>Range note:</strong> {{ t['explanation']['range_note'] }}
+                    </div>
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('review_test', test_id=t['id']) }}"
+                        style="min-width: 140px;">
+                        <input name="measured_value" type="text" placeholder="Value"
+                            value="{{ t['measured_value'] if t['measured_value'] is not none else '' }}"
+                            style="margin-bottom: 0.35rem; padding: 0.35rem;" />
+                        <input name="unit" type="text" placeholder="Unit (e.g. g/dL)" value="{{ t['unit'] or '' }}"
+                            style="margin-bottom: 0.35rem; padding: 0.35rem;" />
+                        <input name="ref_raw" type="text" placeholder="Range (e.g. 13-17)"
+                            value="{{ t['ref_raw'] or '' }}" style="margin-bottom: 0.45rem; padding: 0.35rem;" />
+                        <button class="btn" type="submit"
+                            style="padding: 0.35rem 0.65rem; font-size: 0.82rem;">Confirm</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #475569;">No supported test names were matched in this file. Inspect the raw extracted text below
+        to verify OCR quality.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <details>
+        <summary style="cursor: pointer; font-weight: 600;">View Raw Extracted Text</summary>
+        <pre
+            style="white-space: pre-wrap; background: #f8fafc; padding: 0.85rem; border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 0.75rem; font-size: 0.85rem;">{{ report['raw_text'] or 'No text extracted.' }}</pre>
+    </details>
+</div>
+{% endblock %}

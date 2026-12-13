@@ -1,0 +1,58 @@
+﻿{
+"hemoglobin": {
+"display_name": "Hemoglobin (Hb)",
+"what_it_measures": "A protein in red blood cells that carries oxygen from the lungs to the rest of the body.",
+"low_note": "A value below the printed reference range may be noted alongside lower oxygen-carrying capacity, though context matters.",
+"high_note": "A value above the printed reference range may be noted alongside higher red cell concentration or fluid factors, depending on context.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"wbc": {
+"display_name": "White Blood Cells (WBC / TLC)",
+"what_it_measures": "Cells of the immune system that help the body respond to infections, inflammation, and other stresses.",
+"low_note": "A reading below the printed reference range indicates fewer white blood cells than the listed interval.",
+"high_note": "A reading above the printed reference range indicates more white blood cells than the listed interval.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"rbc": {
+"display_name": "Red Blood Cells (RBC)",
+"what_it_measures": "Cells that transport oxygen throughout the body and return carbon dioxide to the lungs.",
+"low_note": "A reading below the printed reference interval shows a lower red blood cell count than listed.",
+"high_note": "A reading above the printed reference interval shows a higher red blood cell count than listed.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"platelets": {
+"display_name": "Platelets",
+"what_it_measures": "Small blood cell fragments involved in blood clotting and wound healing.",
+"low_note": "A value below the printed reference range shows a lower platelet count than listed.",
+"high_note": "A value above the printed reference range shows a higher platelet count than listed.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"fasting_glucose": {
+"display_name": "Fasting Blood Glucose",
+"what_it_measures": "The amount of glucose (sugar) in the blood after a period of fasting.",
+"low_note": "A reading below the printed reference interval is lower than the listed fasting range.",
+"high_note": "A reading above the printed reference interval is higher than the listed fasting range.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"hba1c": {
+"display_name": "HbA1c (Glycated Hemoglobin)",
+"what_it_measures": "An indicator of average blood glucose levels over roughly the past two to three months.",
+"low_note": "A reading below the printed reference interval is lower than the listed range.",
+"high_note": "A reading above the printed reference interval is higher than the listed range.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"total_cholesterol": {
+"display_name": "Total Cholesterol",
+"what_it_measures": "The overall amount of cholesterol measured in the blood sample.",
+"low_note": "A reading below the printed reference interval is lower than the listed range.",
+"high_note": "A reading above the printed reference interval is higher than the listed range.",
+"normal_note": "This value falls within the reference interval printed on your report."
+},
+"creatinine": {
+"display_name": "Creatinine",
+"what_it_measures": "A waste product from normal muscle activity that is filtered out of the blood mainly by the kidneys.",
+"low_note": "A reading below the printed reference interval is lower than the listed range.",
+"high_note": "A reading above the printed reference interval is higher than the listed range.",
+"normal_note": "This value falls within the reference interval printed on your report."
+}
+}

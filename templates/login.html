@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Login – EasyChart{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 440px; margin: 2rem auto;">
+    <h2>Sign in to EasyChart</h2>
+    <form method="POST">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required />
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required />
+
+        <button class="btn" type="submit">Login</button>
+    </form>
+    <p style="margin-top: 1rem; font-size: 0.92rem;">
+        New user? <a href="{{ url_for('register') }}">Create an account</a>
+    </p>
+</div>
+{% endblock %}

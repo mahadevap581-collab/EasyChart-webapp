@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Upload Report – EasyChart{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 560px; margin: 1.5rem auto;">
+    <h2>Upload Laboratory Report</h2>
+    <p style="color: #475569; font-size: 0.94rem;">
+        Supported formats: <strong>PDF, PNG, JPG, JPEG</strong> (max 10 MB). Digital PDFs are parsed directly; scanned
+        PDFs and images are processed via Tesseract OCR.
+    </p>
+
+    <form method="POST" enctype="multipart/form-data">
+        <label for="report">Select Report File</label>
+        <input id="report" name="report" type="file" accept=".pdf,.png,.jpg,.jpeg" required />
+
+        <label for="report_date">Report Date (optional, helps track trends across dates)</label>
+        <input id="report_date" name="report_date" type="date" />
+
+        <button class="btn" type="submit">Upload &amp; Analyse</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EasyChart — Smart Healthcare Report Analyser</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f7fb; color: #1e293b; }
+    header { background: #0f172a; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .container { max-width: 1050px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
+    h2 { margin-top: 0; font-size: 1.05rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, button { padding: 9px 12px; border-radius: 7px; border: 1px solid #cbd5e1; font-size: 0.95rem; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #475569; }
+    button.secondary:hover { background: #334155; }
+    .status { margin-top: 10px; font-size: 0.9rem; color: #0f766e; white-space: pre-wrap; }
+    .error { color: #b91c1c; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+    @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+    .report-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .report-item { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 7px; cursor: pointer; background: #f8fafc; }
+    .report-item:hover { border-color: #2563eb; background: #eff6ff; }
+    .items-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+    .test-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fafafa; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; }
+    .badge-normal { background: #dcfce7; color: #166534; }
+    .badge-high, .badge-low { background: #fee2e2; color: #991b1b; }
+    .badge-unknown { background: #e2e8f0; color: #334155; }
+    .disclaimer { font-size: 0.82rem; color: #64748b; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>EasyChart — Lab Report Analyser</h1>
+    <span id="userBadge">Not signed in</span>
+  </header>
+
+  <div class="container">
+    <!-- Auth Card -->
+    <section class="card">
+      <h2>1. Sign In or Register</h2>
+      <div class="row">
+        <input id="emailInput" type="email" placeholder="Email address" />
+        <input id="passwordInput" type="password" placeholder="Password" />
+        <button id="loginBtn" type="button">Login</button>
+        <button id="registerBtn" class="secondary" type="button">Register</button>
+      </div>
+      <div id="authStatus" class="status"></div>
+    </section>
+
+    <!-- Upload + History -->
+    <div class="grid-2">
+      <section class="card">
+        <h2>2. Saved Reports</h2>
+        <button id="refreshReportsBtn" class="secondary" type="button" style="margin-bottom: 10px;">Refresh List</button>
+        <ul id="reportsList" class="report-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>3. Upload Lab Report (PDF / Image)</h2>
+        <div class="row">
+          <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg" />
+          <button id="uploadBtn" type="button">Upload & Analyse</button>
+        </div>
+        <div id="uploadStatus" class="status"></div>
+      </section>
+    </div>
+
+    <!-- Summary, Chart & Explanations -->
+    <section class="card">
+      <h2>4. Report Summary, Chart & Plain-Language Explanations</h2>
+      <div id="summaryBox">Upload or select a report to see results.</div>
+      <div style="margin-top: 16px; max-height: 340px;">
+        <canvas id="resultsChart"></canvas>
+      </div>
+      <div id="itemsContainer" class="items-grid"></div>
+      <p id="disclaimerText" class="disclaimer">
+        For informational purposes only—this does not diagnose any condition or replace advice from a qualified healthcare professional.
+      </p>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+    let accessToken = localStorage.getItem("easychart_token") || "";
+    let chartInstance = null;
+
+    const userBadge = document.getElementById("userBadge");
+    const authStatus = document.getElementById("authStatus");
+    const uploadStatus = document.getElementById("uploadStatus");
+    const reportsList = document.getElementById("reportsList");
+    const summaryBox = document.getElementById("summaryBox");
+    const itemsContainer = document.getElementById("itemsContainer");
+
+    function setStatus(el, msg, isError = false) {
+      el.textContent = msg;
+      el.className = isError ? "status error" : "status";
+    }
+
+    function setToken(token, email = "") {
+      accessToken = token || "";
+      if (accessToken) {
+        localStorage.setItem("easychart_token", accessToken);
+        userBadge.textContent = email ? `Signed in: ${email}` : "Signed in";
+      } else {
+        localStorage.removeItem("easychart_token");
+        userBadge.textContent = "Not signed in";
+      }
+    }
+
+    async function handleAuth(endpoint) {
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      if (!email || !password) {
+        setStatus(authStatus, "Please enter both email and password.", true);
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Authentication failed");
+        if (data.access_token) {
+          setToken(data.access_token, data.email || email);
+          setStatus(authStatus, `Authenticated as ${data.email || email}.`);
+          await loadReports();
+        } else {
+          setStatus(authStatus, data.message || "Registered. Check your email if confirmation is required.");
+        }
+      } catch (err) {
+        setStatus(authStatus, err.message, true);
+      }
+    }
+
+    async function loadReports() {
+      if (!accessToken) return;
+      try {
+        const res = await fetch(`${API_BASE}/reports`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load reports");
+
+        reportsList.innerHTML = "";
+        const list = data.reports || [];
+        if (!list.length) {
+          reportsList.innerHTML = "<li>No reports uploaded yet.</li>";
+          return;
+        }
+        list.forEach((rep) => {
+          const li = document.createElement("li");
+          li.className = "report-item";
+          li.textContent = `${rep.filename || "Report"} (${new Date(rep.created_at).toLocaleString()})`;
+          li.onclick = () => loadReportDetail(rep.id);
+          reportsList.appendChild(li);
+        });
+      } catch (err) {
+        setStatus(uploadStatus, err.message, true);
+      }
+    }
+
+    async function loadReportDetail(reportId) {
+      try {
+        const res = await fetch(`${API_BASE}/reports/${reportId}`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load report details");
+        renderReportView(data.report?.summary_json, data.test_items || []);
+      } catch (err) {
+        setStatus(uploadStatus, err.message, true);
+      }
+    }
+
+    function renderChart(items) {
+      const ctx = document.getElementById("resultsChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      const numericItems = items.filter((i) => typeof i.value_num === "number");
+      if (!numericItems.length) return;
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: numericItems.map((i) => i.explanation?.display_name || i.test_name || i.canonical_test),
+          datasets: [
+            {
+              label: "Measured Value",
+              data: numericItems.map((i) => i.value_num),
+              backgroundColor: "#2563eb"
+            },
+            {
+              label: "Ref High",
+              data: numericItems.map((i) => i.ref_high ?? null),
+              backgroundColor: "#94a3b8"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function renderReportView(summary, items) {
+      summaryBox.innerHTML = summary
+        ? `<p><strong>Overview:</strong> ${summary.overview || ""}</p>
+           <p>Total tests: <strong>${summary.total_tests ?? 0}</strong> |
+              Out of range: <strong>${summary.out_of_range_count ?? 0}</strong> |
+              Needs review: <strong>${summary.needs_review_count ?? 0}</strong></p>`
+        : "<p>No summary available.</p>";
+
+      itemsContainer.innerHTML = "";
+      items.forEach((item) => {
+        const status = (item.range_status || "unknown").toLowerCase();
+        const badgeClass = ["normal", "high", "low"].includes(status) ? `badge-${status}` : "badge-unknown";
+        const exp = item.explanation || item.explanation_json || {};
+
+        const card = document.createElement("div");
+        card.className = "test-card";
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>${exp.display_name || item.test_name || "Lab Test"}</strong>
+            <span class="badge ${badgeClass}">${status}</span>
+          </div>
+          <p style="margin:8px 0;"><strong>Value:</strong> ${item.value_raw ?? item.value_num ?? "—"} ${item.unit || ""}</p>
+          <p style="margin:6px 0;font-size:0.88rem;">${exp.what_it_measures || ""}</p>
+          <p style="margin:6px 0;font-size:0.88rem;color:#334155;">${exp.range_note || ""}</p>
+        `;
+        itemsContainer.appendChild(card);
+      });
+
+      renderChart(items);
+    }
+
+    document.getElementById("loginBtn").onclick = () => handleAuth("/auth/login");
+    document.getElementById("registerBtn").onclick = () => handleAuth("/auth/register");
+    document.getElementById("refreshReportsBtn").onclick = loadReports;
+
+    document.getElementById("uploadBtn").onclick = async () => {
+      if (!accessToken) {
+        setStatus(uploadStatus, "Please log in first.", true);
+        return;
+      }
+      const fileInput = document.getElementById("fileInput");
+      if (!fileInput.files.length) {
+        setStatus(uploadStatus, "Please select a PDF or image file first.", true);
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      setStatus(uploadStatus, "Uploading and analysing report...");
+      try {
+        const res = await fetch(`${API_BASE}/reports/upload`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        setStatus(uploadStatus, "Report analysed and saved.");
+        renderReportView(data.summary, data.test_items || []);
+        await loadReports();
+      } catch (err) {
+        setStatus(uploadStatus, err.message, true);
+      }
+    };
+
+    if (accessToken) {
+      userBadge.textContent = "Restored session";
+      loadReports();
+    }
+  </script>
+</body>
+</html>
