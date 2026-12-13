@@ -2,19 +2,41 @@ import re
 
 TEST_PATTERNS = {
     "hemoglobin": [r"\bhemoglobin\b", r"\bhaemoglobin\b", r"\bhb\b", r"\bhgb\b"],
-    "wbc": [r"\bwbc\b", r"\bwhite blood cell(?:s)?\b", r"\btotal leucocyte count\b", r"\btlc\b"],
-    "rbc": [r"\brbc\b", r"\bred blood cell(?:s)?\b"],
+    "wbc": [r"\bwhite blood cell(?:s)?\b", r"\btotal leucocyte count\b", r"\btotal leukocyte count\b", r"\bwbc\b", r"\btlc\b"],
+    "rbc": [r"\bred blood cell(?:s)?\b", r"\brbc\b"],
     "platelets": [r"\bplatelet(?:s)?(?:\s+count)?\b", r"\bplt\b"],
-    "fasting_glucose": [r"\bfasting\s+(?:blood\s+)?glucose\b", r"\bfbs\b", r"\bfasting\s+sugar\b"],
+    "hematocrit": [r"\bhematocrit\b", r"\bhaematocrit\b", r"\bpcv\b", r"\bhct\b"],
+    "mcv": [r"\bmcv\b", r"\bmean corpuscular volume\b"],
+    "mch": [r"\bmch\b", r"\bmean corpuscular hemoglobin\b"],
+    "mchc": [r"\bmchc\b"],
+    "fasting_glucose": [r"\bfasting\s+(?:blood\s+)?glucose\b", r"\bfbs\b", r"\bfasting\s+sugar\b", r"\bglucose\b"],
     "hba1c": [r"\bhba1c\b", r"\bglycated\s+haemoglobin\b", r"\bglycated\s+hemoglobin\b"],
     "total_cholesterol": [r"\btotal\s+cholesterol\b", r"\bcholesterol\s+total\b"],
+    "ldl_cholesterol": [r"\bldl\s+cholesterol\b", r"\bldl-c\b", r"\bldl\b"],
+    "hdl_cholesterol": [r"\bhdl\s+cholesterol\b", r"\bhdl-c\b", r"\bhdl\b"],
+    "triglycerides": [r"\btriglycerides?\b"],
     "creatinine": [r"\bserum\s+creatinine\b", r"\bcreatinine\b"],
+    "urea": [r"\bblood\s+urea(?:\s+nitrogen)?\b", r"\bbun\b", r"\burea\b"],
+    "uric_acid": [r"\buric\s+acid\b"],
+    "tsh": [r"\btsh\b", r"\bthyroid\s+stimulating\s+hormone\b"],
+    "vitamin_d": [r"\bvitamin\s*d(?:\s*\(?25-oh\)?)?\b"],
+    "alt": [r"\balt\b", r"\bsgpt\b"],
+    "ast": [r"\bast\b", r"\bsgot\b"],
 }
 
 UNIT_PATTERN = re.compile(
-    r"\b(g/dL|gm/dL|mg/dL|mmol/L|%|10\^3/uL|10\^6/uL|x10\^3/uL|cells/uL|U/L|IU/L)\b",
+    r"(?<![A-Za-z])(g/dL|gm/dL|mg/dL|mmol/L|ng/mL|pg/mL|mIU/L|uIU/mL|10\^3/uL|10\^6/uL|x10\^3/uL|×10³/μL|K/uL|M/uL|cells/uL|cells/cumm|U/L|IU/L|fL|pg|%)(?![A-Za-z])",
     re.IGNORECASE,
 )
+
+NUMBER_RE = r"\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?"
+
+
+def _to_float(num_str: str) -> float | None:
+    try:
+        return float(num_str.replace(",", ""))
+    except (TypeError, ValueError):
+        return None
 
 
 def _find_test(line: str) -> tuple[str | None, str | None]:
@@ -27,22 +49,23 @@ def _find_test(line: str) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _extract_reference_range(text: str) -> tuple[float | None, float | None, str | None]:
-    rng = re.search(r"(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)", text)
+def _extract_reference_range(text: str) -> tuple[float | None, float | None, str | None, str | None]:
+    rng = re.search(rf"({NUMBER_RE})\s*(?:-|–|—|to)\s*({NUMBER_RE})", text, re.IGNORECASE)
     if rng:
-        low, high = float(rng.group(1)), float(rng.group(2))
-        if low <= high:
-            return low, high, f"{low} - {high}"
+        low, high = _to_float(rng.group(1)), _to_float(rng.group(2))
+        if low is not None and high is not None and low <= high:
+            return low, high, f"{rng.group(1)} - {rng.group(2)}", rng.group(0)
 
-    ineq = re.search(r"([<>]=?)\s*(\d+(?:\.\d+)?)", text)
+    ineq = re.search(rf"([<>]=?)\s*({NUMBER_RE})", text)
     if ineq:
-        op, num = ineq.group(1), float(ineq.group(2))
-        if "<" in op:
-            return None, num, f"{op} {num}"
-        if ">" in op:
-            return num, None, f"{op} {num}"
+        op, num = ineq.group(1), _to_float(ineq.group(2))
+        if num is not None:
+            if "<" in op:
+                return None, num, f"{op} {ineq.group(2)}", ineq.group(0)
+            if ">" in op:
+                return num, None, f"{op} {ineq.group(2)}", ineq.group(0)
 
-    return None, None, None
+    return None, None, None, None
 
 
 def _compare_range(val: float | None, low: float | None, high: float | None) -> str:
@@ -62,8 +85,8 @@ def _compare_range(val: float | None, low: float | None, high: float | None) -> 
 
 
 def parse_report_text(raw_text: str) -> list[dict]:
-    parsed = []
-    lines = [re.sub(r"\s+", " ", line).strip() for line in raw_text.splitlines() if line.strip()]
+    parsed: list[dict] = []
+    lines = [re.sub(r"\s+", " ", line).strip() for line in (raw_text or "").splitlines() if line.strip()]
 
     for line in lines:
         canonical, label = _find_test(line)
@@ -71,12 +94,12 @@ def parse_report_text(raw_text: str) -> list[dict]:
             continue
 
         remainder = re.sub(re.escape(label or ""), "", line, count=1, flags=re.IGNORECASE).strip()
-        ref_min, ref_max, ref_raw = _extract_reference_range(remainder)
+        ref_min, ref_max, ref_raw, ref_span = _extract_reference_range(remainder)
 
-        cleaned_for_value = remainder.replace(ref_raw, "") if ref_raw else remainder
-        val_match = re.search(r"\b(\d+(?:\.\d+)?)\b", cleaned_for_value)
-        measured_value = float(val_match.group(1)) if val_match else None
+        cleaned_for_value = remainder.replace(ref_span, " ", 1) if ref_span else remainder
+        val_match = re.search(rf"(?<![A-Za-z0-9.])({NUMBER_RE})(?![A-Za-z0-9]*-)", cleaned_for_value)
         raw_value = val_match.group(1) if val_match else None
+        measured_value = _to_float(raw_value) if raw_value else None
 
         unit_match = UNIT_PATTERN.search(remainder)
         unit = unit_match.group(1) if unit_match else None

@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, HTTPException, Security, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Security, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr
@@ -21,7 +21,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -113,9 +119,51 @@ def me(current_user: dict[str, Any] = Depends(get_authenticated_user)) -> dict[s
     return {"id": current_user["id"], "email": current_user["email"]}
 
 
+def _get_user_db(access_token: str):
+    db = get_supabase_client()
+    try:
+        db.postgrest.auth(access_token)
+    except Exception:
+        pass
+    return db
+
+
+def _extract_missing_column(exc: Exception) -> str | None:
+    msg = str(exc)
+    # PostgREST PGRST204: "Could not find the 'xyz' column of 'table' in the schema cache"
+    import re
+
+    m = re.search(r"find the '([^']+)' column", msg)
+    if m:
+        return m.group(1)
+    m2 = re.search(r'column "([^"]+)" of relation', msg)
+    if m2:
+        return m2.group(1)
+    return None
+
+
+def _insert_with_column_fallback(db, table_name: str, payload: dict[str, Any] | list[dict[str, Any]]):
+    rows = [dict(payload)] if isinstance(payload, dict) else [dict(r) for r in payload]
+    if not rows:
+        return []
+    for _ in range(6):
+        try:
+            res = db.table(table_name).insert(rows[0] if isinstance(payload, dict) else rows).execute()
+            return res.data or []
+        except Exception as exc:
+            missing_col = _extract_missing_column(exc)
+            if missing_col and any(missing_col in r for r in rows):
+                for r in rows:
+                    r.pop(missing_col, None)
+                continue
+            raise
+    return []
+
+
 @app.post("/reports/upload")
 async def upload_report(
     file: UploadFile = File(...),
+    title: str | None = Form(default=None),
     current_user: dict[str, Any] = Depends(get_authenticated_user),
 ) -> dict[str, Any]:
     content = await file.read()
@@ -130,7 +178,7 @@ async def upload_report(
         tmp_path = Path(tmp.name)
 
     try:
-        raw_text = extract_text_from_file(str(tmp_path))
+        raw_text = extract_text_from_file(str(tmp_path)).replace("\x00", "")
         parsed_items = parse_lab_report(raw_text) or []
 
         enriched_items = []
@@ -140,29 +188,33 @@ async def upload_report(
             enriched_items.append(row)
 
         summary = build_report_summary(enriched_items)
+        if title and title.strip():
+            summary["title"] = title.strip()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to analyse report: {exc}") from exc
     finally:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
 
-    db = get_supabase_client()
+    db = _get_user_db(current_user["access_token"])
 
-    report_insert = (
-        db.table("reports")
-        .insert(
-            {
-                "user_id": current_user["id"],
-                "filename": file.filename or "uploaded_report",
-                "raw_text": raw_text,
-                "summary_json": summary,
-            }
-        )
-        .execute()
-    )
+    report_payload = {
+        "user_id": current_user["id"],
+        "filename": file.filename or "uploaded_report",
+        "raw_text": raw_text,
+        "summary_json": summary,
+    }
+    try:
+        inserted_reports = _insert_with_column_fallback(db, "reports", report_payload)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to save report in Supabase: {exc}") from exc
 
-    if not report_insert.data:
+    if not inserted_reports:
         raise HTTPException(status_code=500, detail="Failed to save report in Supabase.")
 
-    created_report = report_insert.data[0]
+    created_report = inserted_reports[0]
     report_id = created_report["id"]
 
     db_rows = []
@@ -178,6 +230,7 @@ async def upload_report(
                 "unit": row.get("unit"),
                 "ref_low": row.get("ref_low"),
                 "ref_high": row.get("ref_high"),
+                "ref_raw": row.get("ref_raw"),
                 "range_status": row.get("range_status"),
                 "needs_review": int(row.get("needs_review") or 0),
                 "explanation_json": row.get("explanation"),
@@ -185,7 +238,10 @@ async def upload_report(
         )
 
     if db_rows:
-        db.table("lab_test_items").insert(db_rows).execute()
+        try:
+            _insert_with_column_fallback(db, "lab_test_items", db_rows)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Report saved, but failed to save test items in Supabase: {exc}") from exc
 
     return {
         "report": created_report,
@@ -198,15 +254,18 @@ async def upload_report(
 def list_reports(
     current_user: dict[str, Any] = Depends(get_authenticated_user),
 ) -> dict[str, Any]:
-    db = get_supabase_client()
-    res = (
-        db.table("reports")
-        .select("id, filename, summary_json, created_at")
-        .eq("user_id", current_user["id"])
-        .order("created_at", desc=True)
-        .execute()
-    )
-    return {"reports": res.data or []}
+    db = _get_user_db(current_user["access_token"])
+    try:
+        res = (
+            db.table("reports")
+            .select("id, filename, summary_json, created_at")
+            .eq("user_id", current_user["id"])
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return {"reports": res.data or []}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch reports from Supabase: {exc}") from exc
 
 
 @app.get("/reports/{report_id}")
@@ -214,28 +273,32 @@ def get_report_detail(
     report_id: str,
     current_user: dict[str, Any] = Depends(get_authenticated_user),
 ) -> dict[str, Any]:
-    db = get_supabase_client()
+    db = _get_user_db(current_user["access_token"])
+    try:
+        report_res = (
+            db.table("reports")
+            .select("*")
+            .eq("id", report_id)
+            .eq("user_id", current_user["id"])
+            .limit(1)
+            .execute()
+        )
+        if not report_res.data:
+            raise HTTPException(status_code=404, detail="Report not found.")
 
-    report_res = (
-        db.table("reports")
-        .select("*")
-        .eq("id", report_id)
-        .eq("user_id", current_user["id"])
-        .single()
-        .execute()
-    )
-    if not report_res.data:
-        raise HTTPException(status_code=404, detail="Report not found.")
-
-    items_res = (
-        db.table("lab_test_items")
-        .select("*")
-        .eq("report_id", report_id)
-        .eq("user_id", current_user["id"])
-        .execute()
-    )
+        items_res = (
+            db.table("lab_test_items")
+            .select("*")
+            .eq("report_id", report_id)
+            .eq("user_id", current_user["id"])
+            .execute()
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch report details from Supabase: {exc}") from exc
 
     return {
-        "report": report_res.data,
+        "report": report_res.data[0],
         "test_items": items_res.data or [],
     }

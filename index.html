@@ -1,287 +1,1061 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EasyChart — Smart Healthcare Report Analyser</title>
+  <title>EasyChart — AI Healthcare Report Analyser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #f4f7fb; color: #1e293b; }
-    header { background: #0f172a; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    .container { max-width: 1050px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
-    .card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
-    h2 { margin-top: 0; font-size: 1.05rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input, button { padding: 9px 12px; border-radius: 7px; border: 1px solid #cbd5e1; font-size: 0.95rem; }
-    button { background: #2563eb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    button:hover { background: #1d4ed8; }
-    button.secondary { background: #475569; }
-    button.secondary:hover { background: #334155; }
-    .status { margin-top: 10px; font-size: 0.9rem; color: #0f766e; white-space: pre-wrap; }
-    .error { color: #b91c1c; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
-    @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
-    .report-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-    .report-item { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 7px; cursor: pointer; background: #f8fafc; }
-    .report-item:hover { border-color: #2563eb; background: #eff6ff; }
-    .items-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
-    .test-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fafafa; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; }
-    .badge-normal { background: #dcfce7; color: #166534; }
-    .badge-high, .badge-low { background: #fee2e2; color: #991b1b; }
-    .badge-unknown { background: #e2e8f0; color: #334155; }
-    .disclaimer { font-size: 0.82rem; color: #64748b; margin-top: 12px; }
+    :root {
+      --navy-sidebar: #0f2342;
+      --brand-blue: #2563eb;
+      --brand-blue-hover: #1d4ed8;
+      --surface-bg: #f4f7fb;
+      --card-bg: #ffffff;
+      --border-soft: #e2e8f0;
+    }
+
+    body {
+      background-color: var(--surface-bg);
+      color: #0f172a;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
   </style>
 </head>
-<body>
-  <header>
-    <h1>EasyChart — Lab Report Analyser</h1>
-    <span id="userBadge">Not signed in</span>
-  </header>
 
-  <div class="container">
-    <!-- Auth Card -->
-    <section class="card">
-      <h2>1. Sign In or Register</h2>
-      <div class="row">
-        <input id="emailInput" type="email" placeholder="Email address" />
-        <input id="passwordInput" type="password" placeholder="Password" />
-        <button id="loginBtn" type="button">Login</button>
-        <button id="registerBtn" class="secondary" type="button">Register</button>
-      </div>
-      <div id="authStatus" class="status"></div>
-    </section>
+<body class="min-h-screen antialiased">
 
-    <!-- Upload + History -->
-    <div class="grid-2">
-      <section class="card">
-        <h2>2. Saved Reports</h2>
-        <button id="refreshReportsBtn" class="secondary" type="button" style="margin-bottom: 10px;">Refresh List</button>
-        <ul id="reportsList" class="report-list"></ul>
-      </section>
-
-      <section class="card">
-        <h2>3. Upload Lab Report (PDF / Image)</h2>
-        <div class="row">
-          <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg" />
-          <button id="uploadBtn" type="button">Upload & Analyse</button>
+  <!-- ==================== FULL-SCREEN AUTH VIEW (SIGNED OUT) ==================== -->
+  <section id="authView"
+    class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#0f2342] via-[#16325c] to-[#1e3a8a]">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden">
+      <!-- Brand Header -->
+      <div class="px-7 pt-7 pb-5 bg-[#0f2342] text-white">
+        <div class="flex items-center gap-3 mb-3">
+          <div
+            class="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-300 font-bold text-lg">
+            EC
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">EasyChart</h1>
+            <p class="text-xs text-blue-200/80">HealthAI Insights • Smart Lab Report Analyser</p>
+          </div>
         </div>
-        <div id="uploadStatus" class="status"></div>
-      </section>
-    </div>
-
-    <!-- Summary, Chart & Explanations -->
-    <section class="card">
-      <h2>4. Report Summary, Chart & Plain-Language Explanations</h2>
-      <div id="summaryBox">Upload or select a report to see results.</div>
-      <div style="margin-top: 16px; max-height: 340px;">
-        <canvas id="resultsChart"></canvas>
+        <p class="text-sm text-slate-200 leading-relaxed">
+          Your Health, Made Simple with AI. Sign in or create an account to analyze lab reports and track biomarker trends.
+        </p>
       </div>
-      <div id="itemsContainer" class="items-grid"></div>
-      <p id="disclaimerText" class="disclaimer">
-        For informational purposes only—this does not diagnose any condition or replace advice from a qualified healthcare professional.
-      </p>
-    </section>
+
+      <!-- Auth Tabs & Form -->
+      <div class="p-7">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 mb-5" role="tablist" aria-label="Authentication mode">
+          <button id="tabSignIn" type="button" role="tab" aria-selected="true" onclick="switchAuthMode('login')"
+            class="py-2 text-sm font-semibold rounded-lg bg-white text-[#0f2342] shadow-sm transition">
+            Sign In
+          </button>
+          <button id="tabRegister" type="button" role="tab" aria-selected="false" onclick="switchAuthMode('register')"
+            class="py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">
+            Create Account
+          </button>
+        </div>
+
+        <div id="authFeedback" role="alert" class="hidden mb-4 rounded-lg px-3.5 py-2.5 text-xs font-medium border"></div>
+
+        <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div id="fullNameGroup" class="hidden">
+            <label for="authName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name (Optional)</label>
+            <input id="authName" type="text" autocomplete="name" placeholder="Your name"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+          </div>
+
+          <div>
+            <label for="authEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <input id="authEmail" type="email" required autocomplete="email" placeholder="you@example.com"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+          </div>
+
+          <div>
+            <label for="authPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600" />
+          </div>
+
+          <button id="authSubmitBtn" type="submit"
+            class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-2.5 text-sm shadow-md shadow-blue-600/20 transition">
+            Sign In
+          </button>
+        </form>
+
+        <!-- Backend API Base Override -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+          <label for="authApiInput" class="shrink-0 font-medium">Backend URL:</label>
+          <input id="authApiInput" type="text" value="http://127.0.0.1:8000" onchange="syncApiBase(this.value)"
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <p class="mt-4 text-[11px] text-slate-400 text-center leading-snug">
+          For informational purposes only—this does not diagnose any condition or replace professional medical advice.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN DASHBOARD VIEW (SIGNED IN ONLY) ==================== -->
+  <div id="dashboardView" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Left Sidebar -->
+    <aside class="w-full lg:w-64 bg-[#0f2342] text-white flex flex-col justify-between shrink-0">
+      <div>
+        <div class="px-5 py-5 border-b border-white/10 flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-lg bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-300 font-bold">
+            EC
+          </div>
+          <div>
+            <div class="font-bold text-base leading-tight">EasyChart</div>
+            <div class="text-[11px] text-blue-200/75">HealthAI Insights</div>
+          </div>
+        </div>
+
+        <nav class="p-3 space-y-1 text-sm" aria-label="Dashboard sections">
+          <button type="button" onclick="scrollToSection('overviewSection')"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-blue-600 text-white font-medium text-left">
+            <span>Dashboard</span>
+          </button>
+          <button type="button" onclick="scrollToSection('uploadSection')"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-blue-100/80 hover:bg-white/10 text-left transition">
+            <span>Upload Report</span>
+          </button>
+          <button type="button" onclick="scrollToSection('historySection')"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-blue-100/80 hover:bg-white/10 text-left transition">
+            <span>Report History</span>
+          </button>
+          <button type="button" onclick="scrollToSection('trendsSection')"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-blue-100/80 hover:bg-white/10 text-left transition">
+            <span>Trends &amp; Details</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-white/10 space-y-2.5">
+        <div>
+          <div class="text-xs font-semibold text-white truncate" id="userNameLabel"></div>
+          <div class="text-xs text-blue-200/80 truncate" id="userEmailLabel">Signed in</div>
+        </div>
+        <button id="sidebarSignOutBtn" type="button" onclick="signOut()"
+          class="w-full rounded-xl bg-white/10 hover:bg-rose-500/20 hover:text-rose-200 border border-white/15 py-2 text-xs font-semibold text-white transition">
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Health Report Overview</h2>
+          <p class="text-xs text-slate-500">Supabase Authenticated • FastAPI Backend Connected</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 text-xs">
+          <input id="dashApiInput" type="text" value="http://127.0.0.1:8000" onchange="syncApiBase(this.value)"
+            aria-label="Backend API base URL"
+            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 w-48 focus:outline-none focus:border-blue-600" />
+          <button type="button" onclick="loadReports()"
+            class="rounded-lg border border-slate-200 hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700">
+            Sync
+          </button>
+          <button id="headerSignOutBtn" type="button" onclick="signOut()"
+            class="rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 px-3 py-1.5 font-semibold text-slate-700 transition">
+            Sign Out
+          </button>
+        </div>
+      </header>
+
+      <!-- App Status Toast -->
+      <div id="dashBanner" class="hidden px-6 pt-4">
+        <div id="dashBannerBox" class="rounded-xl px-4 py-2.5 text-xs font-medium border"></div>
+      </div>
+
+      <main id="overviewSection" class="p-6 space-y-6">
+        <!-- Stats Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Total Reports Analysed</p>
+            <p id="statTotalReports" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Out-of-Range Readings</p>
+            <p id="statAbnormalCount" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Normal Parameters Rate</p>
+            <p id="statNormalRate" class="text-2xl font-bold text-emerald-600 mt-1">—</p>
+          </div>
+        </div>
+
+        <!-- Upload + History Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <section id="uploadSection" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm xl:col-span-1">
+            <h3 class="text-base font-bold text-slate-900 mb-1">Upload Lab Report</h3>
+            <p class="text-xs text-slate-500 mb-4">Upload a PDF or lab image (PNG, JPG) for extraction &amp; plain-language summary.</p>
+
+            <form id="uploadForm" onsubmit="handleUpload(event)" class="space-y-4">
+              <div>
+                <label for="reportTitle" class="block text-xs font-semibold text-slate-700 mb-1">Report Title (Optional)</label>
+                <input id="reportTitle" type="text" placeholder="e.g., CBC Panel - Dec 2026"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-blue-600" />
+              </div>
+
+              <div>
+                <label for="reportFile" class="block text-xs font-semibold text-slate-700 mb-1">Report File</label>
+                <input id="reportFile" type="file" required accept=".pdf,.png,.jpg,.jpeg"
+                  class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              </div>
+
+              <div id="uploadProgressWrap" class="hidden space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-600">
+                  <span id="uploadProgressLabel">Uploading &amp; analysing PDF...</span>
+                  <span id="uploadProgressPct">35%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="uploadProgressBar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 35%;"></div>
+                </div>
+              </div>
+
+              <div id="uploadFeedback" class="hidden rounded-xl px-3 py-2 text-xs font-medium border"></div>
+
+              <button id="uploadBtn" type="submit"
+                class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-2.5 text-sm transition">
+                Upload &amp; Analyse
+              </button>
+            </form>
+          </section>
+
+          <section id="historySection" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm xl:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Report History</h3>
+                <p class="text-xs text-slate-500">Click any report to view extracted parameters and explanations.</p>
+              </div>
+              <button type="button" onclick="loadReports()"
+                class="rounded-lg border border-slate-200 hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                Refresh
+              </button>
+            </div>
+
+            <div id="reportsList" class="divide-y divide-slate-100 max-h-72 overflow-y-auto text-sm">
+              <p class="text-slate-400 py-8 text-center">Loading reports...</p>
+            </div>
+          </section>
+        </div>
+
+        <!-- Trends Chart -->
+        <section id="trendsSection" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Biomarker Trend</h3>
+              <p id="trendSubtitle" class="text-xs text-slate-500">Track a test measurement across reports over time.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="trendParamSelect" class="text-xs font-medium text-slate-600">Parameter:</label>
+              <select id="trendParamSelect" onchange="renderTrendChart()"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-600">
+                <option value="">Select parameter</option>
+              </select>
+            </div>
+          </div>
+          <div class="h-64">
+            <canvas id="trendChartCanvas"></canvas>
+          </div>
+        </section>
+
+        <!-- Selected Report Detail Table -->
+        <section id="detailSection" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="mb-4">
+            <h3 id="detailTitle" class="text-lg font-bold text-slate-900">Report Details</h3>
+            <p id="detailMeta" class="text-xs text-slate-500"></p>
+          </div>
+
+          <div id="detailSummary"
+            class="hidden mb-4 rounded-xl bg-blue-50/70 border border-blue-100 p-3.5 text-sm text-slate-700"></div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2.5 pr-4">Parameter</th>
+                  <th class="py-2.5 pr-4">Value</th>
+                  <th class="py-2.5 pr-4">Reference Range</th>
+                  <th class="py-2.5 pr-4">Status</th>
+                  <th class="py-2.5">Explanation</th>
+                </tr>
+              </thead>
+              <tbody id="detailItemsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <p class="mt-4 text-xs text-slate-400">
+            For informational purposes only—this does not diagnose any condition or replace advice from a qualified healthcare professional.
+          </p>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script>
-    const API_BASE = "http://127.0.0.1:8000";
-    let accessToken = localStorage.getItem("easychart_token") || "";
-    let chartInstance = null;
+    // Exact FastAPI routes defined in main.py
+    const ROUTES = {
+      login: "/auth/login",
+      register: "/auth/register",
+      me: "/auth/me",
+      reports: "/reports",
+      upload: "/reports/upload"
+    };
 
-    const userBadge = document.getElementById("userBadge");
-    const authStatus = document.getElementById("authStatus");
-    const uploadStatus = document.getElementById("uploadStatus");
-    const reportsList = document.getElementById("reportsList");
-    const summaryBox = document.getElementById("summaryBox");
-    const itemsContainer = document.getElementById("itemsContainer");
+    const STORAGE = {
+      token: "access_token",
+      email: "easychart_user_email",
+      names: "easychart_user_names",
+      titles: "easychart_report_titles",
+      apiBase: "easychart_api_base"
+    };
 
-    function setStatus(el, msg, isError = false) {
-      el.textContent = msg;
-      el.className = isError ? "status error" : "status";
+    let authMode = "login";
+    let reportsCache = [];
+    let reportDetailsCache = new Map();
+    let trendChart = null;
+
+    function getApiBase() {
+      return (localStorage.getItem(STORAGE.apiBase) || "http://127.0.0.1:8000").trim().replace(/\/+$/, "");
     }
 
-    function setToken(token, email = "") {
-      accessToken = token || "";
-      if (accessToken) {
-        localStorage.setItem("easychart_token", accessToken);
-        userBadge.textContent = email ? `Signed in: ${email}` : "Signed in";
-      } else {
-        localStorage.removeItem("easychart_token");
-        userBadge.textContent = "Not signed in";
-      }
+    function syncApiBase(val) {
+      const cleaned = (val || "http://127.0.0.1:8000").trim().replace(/\/+$/, "");
+      localStorage.setItem(STORAGE.apiBase, cleaned);
+      document.getElementById("authApiInput").value = cleaned;
+      document.getElementById("dashApiInput").value = cleaned;
     }
 
-    async function handleAuth(endpoint) {
-      const email = document.getElementById("emailInput").value.trim();
-      const password = document.getElementById("passwordInput").value;
-      if (!email || !password) {
-        setStatus(authStatus, "Please enter both email and password.", true);
-        return;
-      }
+    function getToken() {
+      return localStorage.getItem(STORAGE.token) || "";
+    }
+
+    function saveUserName(email, fullName) {
+      if (!email || !fullName) return;
       try {
-        const res = await fetch(`${API_BASE}${endpoint}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Authentication failed");
-        if (data.access_token) {
-          setToken(data.access_token, data.email || email);
-          setStatus(authStatus, `Authenticated as ${data.email || email}.`);
-          await loadReports();
-        } else {
-          setStatus(authStatus, data.message || "Registered. Check your email if confirmation is required.");
+        const map = JSON.parse(localStorage.getItem(STORAGE.names) || "{}");
+        map[email.toLowerCase()] = fullName;
+        localStorage.setItem(STORAGE.names, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function getUserName(email) {
+      if (!email) return "";
+      try {
+        const map = JSON.parse(localStorage.getItem(STORAGE.names) || "{}");
+        return map[email.toLowerCase()] || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function saveReportTitle(reportId, title) {
+      if (!reportId || !title) return;
+      try {
+        const map = JSON.parse(localStorage.getItem(STORAGE.titles) || "{}");
+        map[String(reportId)] = title;
+        localStorage.setItem(STORAGE.titles, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function getReportDisplayTitle(report, fallbackIdx = null) {
+      if (!report) return "Lab Report";
+      if (report.summary_json?.title) return report.summary_json.title;
+      try {
+        const map = JSON.parse(localStorage.getItem(STORAGE.titles) || "{}");
+        if (map[String(report.id)]) return map[String(report.id)];
+      } catch (_) {}
+      return report.title || report.filename || (fallbackIdx !== null ? `Report #${fallbackIdx + 1}` : "Lab Report");
+    }
+
+    function setSession(token, email = "") {
+      if (token) {
+        localStorage.setItem(STORAGE.token, token);
+      } else {
+        localStorage.removeItem(STORAGE.token);
+      }
+      if (email) {
+        localStorage.setItem(STORAGE.email, email);
+      } else if (!token) {
+        localStorage.removeItem(STORAGE.email);
+      }
+      renderViewByAuthState();
+    }
+
+    function signOut(feedbackMsg = "Signed out successfully.", feedbackType = "info") {
+      reportsCache = [];
+      reportDetailsCache.clear();
+      if (trendChart) {
+        trendChart.destroy();
+        trendChart = null;
+      }
+      document.getElementById("detailSection").classList.add("hidden");
+      document.getElementById("dashBanner").classList.add("hidden");
+      document.getElementById("authPassword").value = "";
+      switchAuthMode("login");
+      setSession("", "");
+      if (feedbackMsg) {
+        showAuthFeedback(feedbackMsg, feedbackType);
+      }
+    }
+
+    function renderViewByAuthState() {
+      const loggedIn = Boolean(getToken());
+      document.getElementById("authView").classList.toggle("hidden", loggedIn);
+      document.getElementById("dashboardView").classList.toggle("hidden", !loggedIn);
+
+      if (loggedIn) {
+        const email = localStorage.getItem(STORAGE.email) || "Authenticated User";
+        const savedName = getUserName(email);
+        document.getElementById("userNameLabel").textContent = savedName || "";
+        document.getElementById("userEmailLabel").textContent = email;
+        verifyAndLoadDashboard();
+      }
+    }
+
+    async function verifyAndLoadDashboard() {
+      try {
+        const me = await apiRequest(ROUTES.me, { method: "GET" });
+        if (me?.email) {
+          localStorage.setItem(STORAGE.email, me.email);
+          document.getElementById("userEmailLabel").textContent = me.email;
+          document.getElementById("userNameLabel").textContent = getUserName(me.email) || "";
         }
       } catch (err) {
-        setStatus(authStatus, err.message, true);
+        if (err.status === 401) {
+          signOut("Session expired. Please sign in again.", "error");
+          return;
+        }
+      }
+      await loadReports();
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const isRegister = mode === "register";
+      document.getElementById("tabSignIn").className = isRegister
+        ? "py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition"
+        : "py-2 text-sm font-semibold rounded-lg bg-white text-[#0f2342] shadow-sm transition";
+      document.getElementById("tabSignIn").setAttribute("aria-selected", String(!isRegister));
+      document.getElementById("tabRegister").className = isRegister
+        ? "py-2 text-sm font-semibold rounded-lg bg-white text-[#0f2342] shadow-sm transition"
+        : "py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition";
+      document.getElementById("tabRegister").setAttribute("aria-selected", String(isRegister));
+
+      document.getElementById("fullNameGroup").classList.toggle("hidden", !isRegister);
+      document.getElementById("authPassword").setAttribute("autocomplete", isRegister ? "new-password" : "current-password");
+      document.getElementById("authSubmitBtn").textContent = isRegister ? "Create Account" : "Sign In";
+      hideAuthFeedback();
+    }
+
+    function showAuthFeedback(msg, type = "error") {
+      const el = document.getElementById("authFeedback");
+      const palette = {
+        error: "bg-rose-50 border-rose-200 text-rose-700",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-700",
+        info: "bg-blue-50 border-blue-200 text-blue-700"
+      };
+      el.className = `mb-4 rounded-lg px-3.5 py-2.5 text-xs font-medium border ${palette[type] || palette.info}`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function hideAuthFeedback() {
+      document.getElementById("authFeedback").classList.add("hidden");
+    }
+
+    function showDashBanner(msg, type = "info") {
+      const wrap = document.getElementById("dashBanner");
+      const box = document.getElementById("dashBannerBox");
+      const palette = {
+        error: "bg-rose-50 border-rose-200 text-rose-700",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-700",
+        info: "bg-blue-50 border-blue-200 text-blue-700"
+      };
+      box.className = `rounded-xl px-4 py-2.5 text-xs font-medium border ${palette[type] || palette.info}`;
+      box.textContent = msg;
+      wrap.classList.remove("hidden");
+    }
+
+    async function apiRequest(path, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const token = getToken();
+      if (token) {
+        headers.set("Authorization", `Bearer ${token}`);
+      }
+      if (!(options.body instanceof FormData) && !headers.has("Content-Type") && options.method && options.method !== "GET") {
+        headers.set("Content-Type", "application/json");
+      }
+
+      const res = await fetch(`${getApiBase()}${path}`, {
+        ...options,
+        headers
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      const payload = contentType.includes("application/json") ? await res.json() : await res.text();
+
+      if (!res.ok) {
+        const message =
+          typeof payload === "object" && payload?.detail
+            ? (typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail))
+            : (payload?.message || payload || `Request failed (${res.status})`);
+        const err = new Error(message);
+        err.status = res.status;
+        throw err;
+      }
+      return payload;
+    }
+
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      hideAuthFeedback();
+
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const fullName = document.getElementById("authName").value.trim();
+      const btn = document.getElementById("authSubmitBtn");
+
+      const endpoint = authMode === "register" ? ROUTES.register : ROUTES.login;
+      // main.py AuthRequest expects exact { email, password }
+      const body = { email, password };
+
+      try {
+        btn.disabled = true;
+        btn.textContent = authMode === "register" ? "Creating account..." : "Signing in...";
+
+        const data = await apiRequest(endpoint, {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+
+        if (authMode === "register" && fullName) {
+          saveUserName(data.email || email, fullName);
+        }
+
+        const token =
+          data.access_token ||
+          data.session?.access_token ||
+          data.data?.session?.access_token ||
+          "";
+        const resolvedEmail = data.email || data.user?.email || email;
+
+        if (!token && authMode === "register") {
+          switchAuthMode("login");
+          document.getElementById("authEmail").value = resolvedEmail;
+          document.getElementById("authPassword").value = "";
+          showAuthFeedback(
+            data.message || "Registration successful! Check your email for confirmation if enabled in Supabase, then sign in.",
+            "success"
+          );
+          return;
+        }
+
+        if (!token) {
+          throw new Error("Authentication succeeded but no access_token was returned by the backend.");
+        }
+
+        setSession(token, resolvedEmail);
+      } catch (err) {
+        showAuthFeedback(err.message || "Authentication failed.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = authMode === "register" ? "Create Account" : "Sign In";
       }
     }
 
     async function loadReports() {
-      if (!accessToken) return;
       try {
-        const res = await fetch(`${API_BASE}/reports`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to load reports");
+        const data = await apiRequest(ROUTES.reports, { method: "GET" });
+        reportsCache = Array.isArray(data) ? data : (data.reports || []);
 
-        reportsList.innerHTML = "";
-        const list = data.reports || [];
-        if (!list.length) {
-          reportsList.innerHTML = "<li>No reports uploaded yet.</li>";
+        // Fetch /reports/{id} in parallel for any uncached reports so trend charts and stats have test_items
+        await Promise.all(
+          reportsCache.map(async (rep) => {
+            if (rep.id && !reportDetailsCache.has(rep.id)) {
+              try {
+                const detail = await apiRequest(`${ROUTES.reports}/${rep.id}`, { method: "GET" });
+                reportDetailsCache.set(rep.id, detail);
+              } catch (_) {}
+            }
+          })
+        );
+
+        updateStats();
+        renderReportsList();
+        populateTrendSelect();
+        renderTrendChart();
+      } catch (err) {
+        if (err.status === 401 || String(err.message).toLowerCase().includes("token")) {
+          signOut("Session expired. Please sign in again.", "error");
           return;
         }
-        list.forEach((rep) => {
-          const li = document.createElement("li");
-          li.className = "report-item";
-          li.textContent = `${rep.filename || "Report"} (${new Date(rep.created_at).toLocaleString()})`;
-          li.onclick = () => loadReportDetail(rep.id);
-          reportsList.appendChild(li);
-        });
-      } catch (err) {
-        setStatus(uploadStatus, err.message, true);
+        showDashBanner(`Failed to load reports: ${err.message}`, "error");
       }
     }
 
-    async function loadReportDetail(reportId) {
+    function updateStats() {
+      document.getElementById("statTotalReports").textContent = String(reportsCache.length);
+
+      let totalItems = 0;
+      let abnormalItems = 0;
+
+      reportsCache.forEach((r) => {
+        const s = r.summary_json;
+        if (s && typeof s.total_tests === "number") {
+          totalItems += s.total_tests;
+          abnormalItems += Number(s.out_of_range_count || 0);
+          return;
+        }
+        const detail = reportDetailsCache.get(r.id);
+        const items = detail?.test_items || r.test_items || r.items || [];
+        items.forEach((item) => {
+          totalItems += 1;
+          const status = String(item.range_status || item.status || "").toLowerCase();
+          if (status === "high" || status === "low") {
+            abnormalItems += 1;
+          }
+        });
+      });
+
+      document.getElementById("statAbnormalCount").textContent = String(abnormalItems);
+      if (totalItems > 0) {
+        const normalRate = Math.max(0, Math.round(((totalItems - abnormalItems) / totalItems) * 100));
+        document.getElementById("statNormalRate").textContent = `${normalRate}%`;
+      } else {
+        document.getElementById("statNormalRate").textContent = "—";
+      }
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString(undefined, {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function renderReportsList() {
+      const container = document.getElementById("reportsList");
+      if (!reportsCache.length) {
+        container.innerHTML = `<p class="text-slate-400 py-8 text-center">No reports uploaded yet. Use the form on the left to analyse one.</p>`;
+        return;
+      }
+
+      container.innerHTML = reportsCache
+        .map((report, idx) => {
+          const title = escapeHtml(getReportDisplayTitle(report, idx));
+          const date = escapeHtml(formatDate(report.created_at || report.uploaded_at || report.date || ""));
+          const totalTests = report.summary_json?.total_tests;
+          const outCount = report.summary_json?.out_of_range_count;
+          const metaParts = [date];
+          if (typeof totalTests === "number") metaParts.push(`${totalTests} test(s)`);
+          if (typeof outCount === "number" && outCount > 0) metaParts.push(`${outCount} out of range`);
+
+          return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-900 truncate">${title}</p>
+                <p class="text-xs text-slate-500">${metaParts.filter(Boolean).join(" • ")}</p>
+              </div>
+              <button
+                type="button"
+                onclick="selectReport(${idx})"
+                class="shrink-0 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 text-xs font-semibold transition"
+              >
+                View Details
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function selectReport(index) {
+      const report = reportsCache[index];
+      if (!report) return;
+
+      if (report.id) {
+        if (reportDetailsCache.has(report.id)) {
+          renderReportDetail(reportDetailsCache.get(report.id));
+          return;
+        }
+        try {
+          const full = await apiRequest(`${ROUTES.reports}/${report.id}`, { method: "GET" });
+          reportDetailsCache.set(report.id, full);
+          renderReportDetail(full);
+          return;
+        } catch (err) {
+          showDashBanner(`Failed to load report details: ${err.message}`, "error");
+        }
+      }
+      renderReportDetail({ report, test_items: report.test_items || report.items || [] });
+    }
+
+    function formatRefRange(item) {
+      if (item.reference_range) return item.reference_range;
+      if (item.ref_raw) return item.ref_raw;
+      const hasLow = item.ref_low !== null && item.ref_low !== undefined;
+      const hasHigh = item.ref_high !== null && item.ref_high !== undefined;
+      if (hasLow && hasHigh) return `${item.ref_low} – ${item.ref_high}`;
+      if (hasHigh) return `< ${item.ref_high}`;
+      if (hasLow) return `> ${item.ref_low}`;
+      return "—";
+    }
+
+    function formatExplanationText(item) {
+      const exp = item.explanation_json || item.explanation;
+      if (!exp) return "—";
+      if (typeof exp === "string") return exp;
+      const parts = [];
+      if (exp.what_it_measures) parts.push(exp.what_it_measures);
+      if (exp.range_note) parts.push(exp.range_note);
+      return parts.join(" ") || "—";
+    }
+
+    function renderReportDetail(detailPayload) {
+      const report = detailPayload?.report || detailPayload || {};
+      const items = detailPayload?.test_items || report.test_items || report.items || [];
+      const summaryObj = detailPayload?.summary || report.summary_json || {};
+
+      const section = document.getElementById("detailSection");
+      section.classList.remove("hidden");
+
+      document.getElementById("detailTitle").textContent = getReportDisplayTitle(report);
+      document.getElementById("detailMeta").textContent = [
+        formatDate(report.created_at),
+        report.filename && getReportDisplayTitle(report) !== report.filename ? report.filename : ""
+      ].filter(Boolean).join(" • ");
+
+      const summaryBox = document.getElementById("detailSummary");
+      const summaryText = typeof summaryObj === "string" ? summaryObj : (summaryObj.overview || "");
+      if (summaryText) {
+        summaryBox.textContent = summaryText;
+        summaryBox.classList.remove("hidden");
+      } else {
+        summaryBox.classList.add("hidden");
+      }
+
+      const tbody = document.getElementById("detailItemsBody");
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">No lab test items found in this report.</td></tr>`;
+        section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+
+      tbody.innerHTML = items
+        .map((item) => {
+          const expObj = item.explanation_json || item.explanation || {};
+          const name = escapeHtml(
+            (typeof expObj === "object" && expObj?.display_name) || item.test_name || item.canonical_test || "Parameter"
+          );
+          const rawVal = item.value_raw ?? (item.value_num !== null && item.value_num !== undefined ? item.value_num : item.value);
+          const valDisplay = rawVal !== null && rawVal !== undefined && rawVal !== "" ? String(rawVal) : "—";
+          const unit = item.unit ? ` ${escapeHtml(item.unit)}` : "";
+          const refRange = formatRefRange(item);
+          const refDisplay = refRange !== "—" && item.unit && !String(refRange).includes(item.unit)
+            ? `${escapeHtml(refRange)} ${escapeHtml(item.unit)}`
+            : escapeHtml(refRange);
+
+          const status = String(item.range_status || item.status || "unknown").toLowerCase();
+          let badgeClass = "bg-slate-100 text-slate-700 border-slate-200";
+          if (status === "normal") badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200";
+          else if (status === "high") badgeClass = "bg-rose-50 text-rose-700 border-rose-200";
+          else if (status === "low") badgeClass = "bg-amber-50 text-amber-700 border-amber-200";
+
+          const explanation = escapeHtml(formatExplanationText(item));
+
+          return `
+            <tr class="align-top">
+              <td class="py-3 pr-4 font-medium text-slate-900">${name}</td>
+              <td class="py-3 pr-4 text-slate-700 whitespace-nowrap">${escapeHtml(valDisplay)}${unit}</td>
+              <td class="py-3 pr-4 text-slate-500 whitespace-nowrap">${refDisplay}</td>
+              <td class="py-3 pr-4 whitespace-nowrap">
+                <span class="inline-block px-2.5 py-0.5 rounded-full border text-xs font-medium capitalize ${badgeClass}">${escapeHtml(status)}</span>
+              </td>
+              <td class="py-3 text-slate-600 text-xs leading-relaxed">${explanation}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function setUploadFeedback(msg, type = "info") {
+      const el = document.getElementById("uploadFeedback");
+      if (!msg) {
+        el.classList.add("hidden");
+        return;
+      }
+      const palette = {
+        error: "bg-rose-50 border-rose-200 text-rose-700",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-700",
+        info: "bg-blue-50 border-blue-200 text-blue-700"
+      };
+      el.className = `rounded-xl px-3 py-2 text-xs font-medium border ${palette[type] || palette.info}`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    async function handleUpload(event) {
+      event.preventDefault();
+      const fileInput = document.getElementById("reportFile");
+      const titleInput = document.getElementById("reportTitle");
+      const btn = document.getElementById("uploadBtn");
+      const progressWrap = document.getElementById("uploadProgressWrap");
+      const progressBar = document.getElementById("uploadProgressBar");
+      const progressPct = document.getElementById("uploadProgressPct");
+      const progressLabel = document.getElementById("uploadProgressLabel");
+
+      setUploadFeedback("");
+      if (!fileInput.files.length) {
+        setUploadFeedback("Please choose a report file first.", "error");
+        showDashBanner("Please choose a report file first.", "error");
+        return;
+      }
+
+      const customTitle = titleInput.value.trim();
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      if (customTitle) {
+        formData.append("title", customTitle);
+      }
+
+      let progressTimer = null;
       try {
-        const res = await fetch(`${API_BASE}/reports/${reportId}`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
+        btn.disabled = true;
+        btn.textContent = "Analysing...";
+        progressWrap.classList.remove("hidden");
+        progressLabel.textContent = "Uploading & analysing report...";
+        progressBar.style.width = "30%";
+        progressPct.textContent = "30%";
+        showDashBanner("Uploading and analysing report...", "info");
+
+        progressTimer = setInterval(() => {
+          const cur = parseInt(progressBar.style.width, 10) || 30;
+          if (cur < 85) {
+            const nxt = cur + 10;
+            progressBar.style.width = `${nxt}%`;
+            progressPct.textContent = `${nxt}%`;
+          }
+        }, 350);
+
+        const res = await apiRequest(ROUTES.upload, {
+          method: "POST",
+          body: formData
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to load report details");
-        renderReportView(data.report?.summary_json, data.test_items || []);
+
+        clearInterval(progressTimer);
+        progressTimer = null;
+        progressLabel.textContent = "Analysis complete";
+        progressBar.style.width = "100%";
+        progressPct.textContent = "100%";
+
+        if (res.report?.id) {
+          if (customTitle) saveReportTitle(res.report.id, customTitle);
+          reportDetailsCache.set(res.report.id, {
+            report: res.report,
+            summary: res.summary,
+            test_items: res.test_items || []
+          });
+        }
+
+        fileInput.value = "";
+        titleInput.value = "";
+        setUploadFeedback("Report analysed and saved.", "success");
+        showDashBanner("Report analysed and saved.", "success");
+        await loadReports();
+
+        if (res.report || res.test_items) {
+          renderReportDetail(res);
+        }
       } catch (err) {
-        setStatus(uploadStatus, err.message, true);
+        if (progressTimer) clearInterval(progressTimer);
+        progressWrap.classList.add("hidden");
+        if (err.status === 401) {
+          signOut("Session expired. Please sign in again.", "error");
+          return;
+        }
+        setUploadFeedback(`Upload failed: ${err.message}`, "error");
+        showDashBanner(`Upload failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Upload & Analyse";
       }
     }
 
-    function renderChart(items) {
-      const ctx = document.getElementById("resultsChart").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
+    function getParamKeyAndLabel(item) {
+      const exp = item.explanation_json || item.explanation || {};
+      const displayName = (typeof exp === "object" && exp?.display_name) || item.test_name || item.canonical_test || "";
+      const canonical = (item.canonical_test || displayName || "").toLowerCase();
+      const unit = item.unit || "";
+      const key = `${canonical}__${unit.toLowerCase()}`;
+      const label = unit ? `${displayName} (${unit})` : displayName;
+      return { key, label };
+    }
 
-      const numericItems = items.filter((i) => typeof i.value_num === "number");
-      if (!numericItems.length) return;
+    function populateTrendSelect() {
+      const select = document.getElementById("trendParamSelect");
+      const prev = select.value;
+      const paramMap = new Map();
 
-      chartInstance = new Chart(ctx, {
-        type: "bar",
+      reportsCache.forEach((r) => {
+        const detail = reportDetailsCache.get(r.id);
+        const items = detail?.test_items || r.test_items || [];
+        items.forEach((item) => {
+          const val = item.value_num !== undefined ? item.value_num : parseFloat(String(item.value_raw ?? item.value ?? ""));
+          if (val === null || Number.isNaN(val)) return;
+          const { key, label } = getParamKeyAndLabel(item);
+          if (key && label && !paramMap.has(key)) {
+            paramMap.set(key, label);
+          }
+        });
+      });
+
+      const entries = Array.from(paramMap.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+      select.innerHTML =
+        `<option value="">Select parameter</option>` +
+        entries.map(([k, lbl]) => `<option value="${escapeAttr(k)}">${escapeHtml(lbl)}</option>`).join("");
+
+      if (prev && paramMap.has(prev)) {
+        select.value = prev;
+      } else if (entries.length) {
+        select.value = entries[0][0];
+      }
+    }
+
+    function renderTrendChart() {
+      const paramKey = document.getElementById("trendParamSelect").value;
+      const canvas = document.getElementById("trendChartCanvas");
+      const subtitle = document.getElementById("trendSubtitle");
+      const points = [];
+
+      const chronological = [...reportsCache].sort(
+        (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+      );
+
+      chronological.forEach((r, idx) => {
+        const detail = reportDetailsCache.get(r.id);
+        const items = detail?.test_items || r.test_items || [];
+        const match = items.find((item) => getParamKeyAndLabel(item).key === paramKey);
+        if (match) {
+          const num =
+            typeof match.value_num === "number"
+              ? match.value_num
+              : parseFloat(String(match.value_raw ?? match.value ?? "").replace(/[^\d.-]/g, ""));
+          if (!Number.isNaN(num)) {
+            points.push({
+              label: formatDate(r.created_at) || getReportDisplayTitle(r, idx),
+              value: num,
+              refLow: typeof match.ref_low === "number" ? match.ref_low : null,
+              refHigh: typeof match.ref_high === "number" ? match.ref_high : null,
+              unit: match.unit || ""
+            });
+          }
+        }
+      });
+
+      if (trendChart) {
+        trendChart.destroy();
+        trendChart = null;
+      }
+
+      if (!paramKey || !points.length) {
+        subtitle.textContent = "Upload reports with numeric lab measurements to see parameter trends over time.";
+      } else {
+        subtitle.textContent = `Showing ${points.length} measurement(s) across reports.`;
+      }
+
+      const selectedLabel = document.getElementById("trendParamSelect").selectedOptions[0]?.textContent || "Measurement";
+      const datasets = [
+        {
+          label: paramKey ? selectedLabel : "Measurement",
+          data: points.map((p) => p.value),
+          borderColor: "#2563eb",
+          backgroundColor: "rgba(37, 99, 235, 0.12)",
+          pointBackgroundColor: "#2563eb",
+          pointRadius: 5,
+          tension: 0.25,
+          fill: true
+        }
+      ];
+
+      if (points.some((p) => p.refHigh !== null)) {
+        datasets.push({
+          label: "Ref High",
+          data: points.map((p) => p.refHigh),
+          borderColor: "#ef4444",
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+      }
+
+      if (points.some((p) => p.refLow !== null)) {
+        datasets.push({
+          label: "Ref Low",
+          data: points.map((p) => p.refLow),
+          borderColor: "#f59e0b",
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+      }
+
+      trendChart = new Chart(canvas, {
+        type: "line",
         data: {
-          labels: numericItems.map((i) => i.explanation?.display_name || i.test_name || i.canonical_test),
-          datasets: [
-            {
-              label: "Measured Value",
-              data: numericItems.map((i) => i.value_num),
-              backgroundColor: "#2563eb"
-            },
-            {
-              label: "Ref High",
-              data: numericItems.map((i) => i.ref_high ?? null),
-              backgroundColor: "#94a3b8"
-            }
-          ]
+          labels: points.map((p) => p.label),
+          datasets
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          scales: { y: { beginAtZero: true } }
+          interaction: { mode: "index", intersect: false }
         }
       });
     }
 
-    function renderReportView(summary, items) {
-      summaryBox.innerHTML = summary
-        ? `<p><strong>Overview:</strong> ${summary.overview || ""}</p>
-           <p>Total tests: <strong>${summary.total_tests ?? 0}</strong> |
-              Out of range: <strong>${summary.out_of_range_count ?? 0}</strong> |
-              Needs review: <strong>${summary.needs_review_count ?? 0}</strong></p>`
-        : "<p>No summary available.</p>";
-
-      itemsContainer.innerHTML = "";
-      items.forEach((item) => {
-        const status = (item.range_status || "unknown").toLowerCase();
-        const badgeClass = ["normal", "high", "low"].includes(status) ? `badge-${status}` : "badge-unknown";
-        const exp = item.explanation || item.explanation_json || {};
-
-        const card = document.createElement("div");
-        card.className = "test-card";
-        card.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong>${exp.display_name || item.test_name || "Lab Test"}</strong>
-            <span class="badge ${badgeClass}">${status}</span>
-          </div>
-          <p style="margin:8px 0;"><strong>Value:</strong> ${item.value_raw ?? item.value_num ?? "—"} ${item.unit || ""}</p>
-          <p style="margin:6px 0;font-size:0.88rem;">${exp.what_it_measures || ""}</p>
-          <p style="margin:6px 0;font-size:0.88rem;color:#334155;">${exp.range_note || ""}</p>
-        `;
-        itemsContainer.appendChild(card);
-      });
-
-      renderChart(items);
+    function scrollToSection(id) {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    document.getElementById("loginBtn").onclick = () => handleAuth("/auth/login");
-    document.getElementById("registerBtn").onclick = () => handleAuth("/auth/register");
-    document.getElementById("refreshReportsBtn").onclick = loadReports;
-
-    document.getElementById("uploadBtn").onclick = async () => {
-      if (!accessToken) {
-        setStatus(uploadStatus, "Please log in first.", true);
-        return;
-      }
-      const fileInput = document.getElementById("fileInput");
-      if (!fileInput.files.length) {
-        setStatus(uploadStatus, "Please select a PDF or image file first.", true);
-        return;
-      }
-      const formData = new FormData();
-      formData.append("file", fileInput.files[0]);
-
-      setStatus(uploadStatus, "Uploading and analysing report...");
-      try {
-        const res = await fetch(`${API_BASE}/reports/upload`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: formData
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Upload failed");
-        setStatus(uploadStatus, "Report analysed and saved.");
-        renderReportView(data.summary, data.test_items || []);
-        await loadReports();
-      } catch (err) {
-        setStatus(uploadStatus, err.message, true);
-      }
-    };
-
-    if (accessToken) {
-      userBadge.textContent = "Restored session";
-      loadReports();
+    function escapeHtml(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
+
+    function escapeAttr(v) {
+      return escapeHtml(v).replace(/'/g, "&#39;");
+    }
+
+    syncApiBase(getApiBase());
+    renderViewByAuthState();
   </script>
 </body>
+
 </html>
